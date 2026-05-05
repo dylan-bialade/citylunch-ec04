@@ -33,8 +33,8 @@ cd citylunch-ec04
 composer install
 
 # 3. Configurer l'environnement
-cp .env .env.local
-# Éditer .env.local avec vos identifiants MySQL
+cp .env.local.example .env.local
+# Éditer .env.local : DATABASE_URL, MAILER_DSN, JWT_PASSPHRASE
 
 # 4. Générer les clés JWT (OpenSSL requis)
 php bin/console lexik:jwt:generate-keypair
@@ -121,31 +121,45 @@ Authorization: Bearer <token>
 
 ## Notification livreur
 
-À la création d'un livreur, un mot de passe aléatoire est généré et la notification est **loguée** dans `var/log/dev.log`.
+À la création d'un livreur, un mot de passe aléatoire est généré et un **e-mail de bienvenue est envoyé automatiquement** via Symfony Mailer (SMTP).
 
-Pour lire la notification :
-```bash
-php bin/console server:log
-# ou directement :
-tail -f var/log/dev.log | grep "Nouveau livreur"
-```
+L'e-mail contient les identifiants de connexion du livreur (adresse e-mail + mot de passe généré).
 
-### Activer l'envoi SMTP réel
+### Configuration Mailtrap (utilisée par défaut)
 
-Modifier `MAILER_DSN` dans `.env.local` :
+Le projet utilise [Mailtrap](https://mailtrap.io) comme service d'envoi SMTP. Mailtrap est un service d'e-mail transactionnel qui permet d'envoyer de vrais e-mails sans avoir à gérer un serveur SMTP.
+
+L'expéditeur configuré est le domaine de démonstration Mailtrap : `hello@demomailtrap.co`.
+
+Pour activer l'envoi, ajouter dans `.env.local` (fichier gitignored, jamais committé) :
 
 ```env
-# Mailtrap (test)
-MAILER_DSN=smtp://username:password@sandbox.smtp.mailtrap.io:2525
+MAILER_DSN=smtp://api:VOTRE_TOKEN_API@smtp.mailtrap.io:587
+```
 
-# Gmail
-MAILER_DSN=smtp://votre@gmail.com:mot_de_passe@smtp.gmail.com:587
+Le token API est disponible dans votre tableau de bord Mailtrap → **Sending** → **API Tokens**.
+
+### Utiliser un autre service SMTP
+
+```env
+# Gmail (nécessite un mot de passe d'application)
+MAILER_DSN=smtp://votre@gmail.com:mot_de_passe_app@smtp.gmail.com:587
 
 # SMTP générique
 MAILER_DSN=smtp://user:password@smtp.example.com:587
 ```
 
-Puis dans `CourierNotificationService`, remplacer le log par un `MailerInterface::send()`.
+### Suivi des envois
+
+Chaque envoi est tracé dans les logs applicatifs :
+
+```bash
+# Succès
+tail -f var/log/dev.log | grep "E-mail de bienvenue envoyé"
+
+# Erreurs
+tail -f var/log/dev.log | grep "Échec envoi e-mail"
+```
 
 ---
 
